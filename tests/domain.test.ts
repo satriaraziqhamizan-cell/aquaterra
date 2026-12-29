@@ -18,6 +18,7 @@ import {
   computePfviRainfallFactor,
   computePfviWaterTableFactor,
 } from '../src/lib/pfvi.ts';
+import { resolveSqlPort, resolveSqlSsl } from '../src/db/connectionConfig.ts';
 
 const DAY_MS = 24 * 3600 * 1000;
 
@@ -207,3 +208,27 @@ test('batas tepat 7 hari (toleransi float) dan label belum cukup tidak pernah "7
   const demoTrend = computeWaterTableTrend(demo7dSeries);
   assert.equal(demoTrend.enoughData, true);
 });
+
+test('konfigurasi port dan SSL PostgreSQL (verifikasi sertifikat ketat)', () => {
+  assert.equal(resolveSqlPort(undefined), 5432);
+  assert.equal(resolveSqlPort(''), 5432);
+  assert.equal(resolveSqlPort(' 5432 '), 5432);
+  assert.equal(resolveSqlPort('6543'), 6543);
+  assert.throws(() => resolveSqlPort('abc'));
+  assert.throws(() => resolveSqlPort('0'));
+  assert.throws(() => resolveSqlPort('70000'));
+
+  assert.equal(resolveSqlSsl(undefined, undefined), false);
+  assert.equal(resolveSqlSsl('false', 'ignored-ca'), false);
+  assert.deepEqual(resolveSqlSsl('true', undefined), { rejectUnauthorized: true });
+  assert.deepEqual(resolveSqlSsl('TRUE', '  '), { rejectUnauthorized: true });
+  assert.deepEqual(
+    resolveSqlSsl('true', '-----BEGIN CERTIFICATE-----\\nABC\\n-----END CERTIFICATE-----'),
+    {
+      rejectUnauthorized: true,
+      ca: '-----BEGIN CERTIFICATE-----\nABC\n-----END CERTIFICATE-----',
+    }
+  );
+  assert.throws(() => resolveSqlSsl('yes', undefined));
+});
+

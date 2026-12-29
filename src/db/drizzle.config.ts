@@ -1,12 +1,15 @@
 import { defineConfig } from 'drizzle-kit';
 import * as dotenv from 'dotenv';
+import { resolveSqlPort, resolveSqlSsl } from './connectionConfig.ts';
 
 dotenv.config();
 
 const sqlHost = process.env['SQL_HOST'];
+const sqlPort = resolveSqlPort(process.env['SQL_PORT']);
 const sqlDbName = process.env['SQL_DB_NAME'];
 const user = process.env['SQL_ADMIN_USER'];
 const password = process.env['SQL_ADMIN_PASSWORD'];
+const ssl = resolveSqlSsl(process.env['SQL_SSL'], process.env['SQL_SSL_CA']);
 
 if (!sqlHost) throw new Error('SQL_HOST must be set in environment variables.');
 if (!sqlDbName) throw new Error('SQL_DB_NAME must be set in environment variables.');
@@ -20,10 +23,11 @@ export default defineConfig({
   schemaFilter: ['public'],
   dbCredentials: {
     host: sqlHost,
+    port: sqlPort,
     user,
     password,
     database: sqlDbName,
-    ssl: false,
+    ssl,
   },
   verbose: true,
 });

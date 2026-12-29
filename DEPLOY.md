@@ -14,13 +14,27 @@ Panduan langkah demi langkah untuk menjalankan dan meluncurkan **GAMBUT-SENTINEL
 
 ## 2. Siapkan Database PostgreSQL
 Pilih salah satu cara berikut:
-- **Melalui Drizzle Kit (rekomendasi):** isi `SQL_HOST`, `SQL_DB_NAME`, `SQL_ADMIN_USER`, dan `SQL_ADMIN_PASSWORD` di `.env`, lalu jalankan:
+- **Melalui Drizzle Kit (rekomendasi):** isi `SQL_HOST`, `SQL_PORT`, `SQL_DB_NAME`, `SQL_ADMIN_USER`, `SQL_ADMIN_PASSWORD`, `SQL_SSL`, dan (opsional) `SQL_SSL_CA` di `.env`, lalu jalankan:
   ```bash
   npm run db:push
   ```
 - **Melalui SQL manual (Cloud SQL / Supabase SQL Editor):** jalankan seluruh isi file `database/schema.sql`.
 
 Tabel yang dibuat: `users`, `devices`, `readings` (termasuk `soil_moisture_adc`), `moisture_calibrations`, `alerts`, `field_verifications`, dan `system_settings`. Untuk database lama yang sudah pernah berjalan sebelumnya, terapkan juga migrasi aman di `database/migrations/` (`001_remove_phri.sql` dan `002_remove_custom_thresholds.sql`).
+
+### Catatan Supabase (Session Pooler)
+Saat menggunakan **Supabase**, pakai **Session Pooler** (cocok untuk server Node.js yang persisten dan mendukung IPv4):
+1. Di dashboard Supabase, buka **Connect → Session pooler**.
+2. Gunakan parameter berikut di `.env` / panel hosting:
+   - `SQL_HOST`: host pooler dari Supabase (mis. `aws-0-<region>.pooler.supabase.com`)
+   - `SQL_PORT`: `5432`
+   - `SQL_DB_NAME`: `postgres`
+   - `SQL_USER`: `postgres.<PROJECT-REF>` (ganti `<PROJECT-REF>` dengan ID proyek Supabase Anda; **jangan** hanya `postgres`)
+   - `SQL_PASSWORD`: kata sandi database proyek Supabase
+   - `SQL_ADMIN_USER`: `postgres.<PROJECT-REF>` (bila menjalankan `npm run db:push`)
+   - `SQL_ADMIN_PASSWORD`: kata sandi database proyek Supabase
+   - `SQL_SSL`: `true` (TLS aktif dengan verifikasi sertifikat ketat; tidak memakai `rejectUnauthorized: false`)
+   - `SQL_SSL_CA`: *(opsional)* isi sertifikat Root CA PEM dari Supabase (**Project Settings → Database → SSL Configuration**) jika server hosting tidak mempercayai rantai CA Supabase secara bawaan. Jika disimpan satu baris, ganti baris baru dengan `\n`.
 
 ---
 
@@ -30,7 +44,9 @@ Salin `.env.example` menjadi `.env` (atau atur langsung di panel *Environment Va
 - `APP_URL`: URL HTTPS publik aplikasi (tanpa garis miring di akhir)
 - `PORT`: `3000` (atau sesuai port hosting)
 - `NODE_ENV`: `production`
-- `SQL_HOST`, `SQL_DB_NAME`, `SQL_USER`, `SQL_PASSWORD`
+- `SQL_HOST`, `SQL_PORT` (default `5432`), `SQL_DB_NAME`, `SQL_USER`, `SQL_PASSWORD`
+- `SQL_SSL` (`true` untuk Supabase / PostgreSQL ber-TLS, `false` untuk koneksi lokal/internal tanpa TLS)
+- `SQL_SSL_CA` *(opsional, isi PEM CA bila diperlukan saat `SQL_SSL=true`)*
 
 Pastikan file `.env` tidak di-commit ke repositori.
 
