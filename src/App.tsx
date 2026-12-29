@@ -29,7 +29,6 @@ const VALID_SECTIONS: AppSection[] = [
   'peta',
   'sensor',
   'dasar-perhitungan',
-  'pfvi',
   'prediksi',
   'rekomendasi',
   'verifikasi',

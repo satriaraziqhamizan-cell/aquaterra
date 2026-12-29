@@ -39,6 +39,11 @@ export interface ForecastValidationSummary {
 
 const DAY_MS = 24 * 3600 * 1000;
 const WIB_OFFSET_MS = 7 * 3600 * 1000; // Asia/Jakarta (UTC+7) untuk cakupan hari lokal Jambi
+const SEVEN_DAY_EPS = 1e-6; // Toleransi presisi floating-point untuk rentang tepat 7 hari
+
+function floor1(value: number): number {
+  return Math.floor((value + 1e-9) * 10) / 10;
+}
 
 function toMs(ts: string | Date): number {
   return ts instanceof Date ? ts.getTime() : Date.parse(ts);
@@ -170,13 +175,14 @@ export function computeWaterTableTrend(items: TimedValue[]): WaterTrendSummary {
   const endMs = valid[valid.length - 1].ms;
   const spanDays = (endMs - startMs) / DAY_MS;
 
-  if (spanDays < 7) {
+  if (spanDays < 7 - SEVEN_DAY_EPS) {
+    const floored = floor1(spanDays);
     return {
       slopeCmPerDay: null,
-      spanDays: roundTo(spanDays, 1),
+      spanDays: floored,
       pointCount: valid.length,
       enoughData: false,
-      label: `Data belum cukup (${roundTo(spanDays, 1)} dari 7 hari)`,
+      label: `Data belum cukup (${floored.toFixed(1)} dari 7 hari)`,
     };
   }
 
@@ -243,10 +249,10 @@ export function computeForecastWithHoldout(
   const lastMs = valid[valid.length - 1].ms;
   const spanDays = (lastMs - startMs) / DAY_MS;
 
-  if (spanDays < 7 || valid.length < 4) {
+  if (spanDays < 7 - SEVEN_DAY_EPS || valid.length < 4) {
     return {
       enoughForForecast: false,
-      spanDays: roundTo(spanDays, 1),
+      spanDays: spanDays < 7 - SEVEN_DAY_EPS ? floor1(spanDays) : roundTo(spanDays, 1),
       totalPoints: valid.length,
       trainCount: 0,
       holdoutCount: 0,

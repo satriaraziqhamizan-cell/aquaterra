@@ -4,7 +4,6 @@ import {
   ClipboardCheck,
   Compass,
   FileText,
-  Flame,
   LayoutDashboard,
   LogOut,
   Map,
@@ -42,7 +41,6 @@ const RingkasanPage = lazy(() => import('./app/RingkasanPage'));
 const PetaPage = lazy(() => import('./app/PetaPage'));
 const SensorPage = lazy(() => import('./app/SensorPage'));
 const DasarPerhitunganPage = lazy(() => import('./app/DasarPerhitunganPage'));
-const PfviPage = lazy(() => import('./app/PfviPage'));
 const PrediksiPage = lazy(() => import('./app/PrediksiPage'));
 const RekomendasiPage = lazy(() => import('./app/RekomendasiPage'));
 const VerifikasiPage = lazy(() => import('./app/VerifikasiPage'));
@@ -112,7 +110,6 @@ const NAV_ITEMS: Array<{
   { id: 'peta', label: 'Peta', shortLabel: 'Peta', icon: Map },
   { id: 'sensor', label: 'Sensor', shortLabel: 'Sensor', icon: Waves },
   { id: 'dasar-perhitungan', label: 'Dasar Perhitungan', shortLabel: 'Dasar', icon: Scale },
-  { id: 'pfvi', label: 'PFVI (Riset)', shortLabel: 'PFVI', icon: Flame },
   { id: 'prediksi', label: 'Prediksi', shortLabel: 'Prediksi', icon: TrendingUp },
   { id: 'rekomendasi', label: 'Rekomendasi', shortLabel: 'Saran', icon: Compass },
   { id: 'verifikasi', label: 'Verifikasi', shortLabel: 'Lapangan', icon: ClipboardCheck },
@@ -316,8 +313,6 @@ export function DashboardShell({
         );
       case 'dasar-perhitungan':
         return <DasarPerhitunganPage />;
-      case 'pfvi':
-        return <PfviPage />;
       case 'prediksi':
         return (
           <PrediksiPage mode={mode} devices={devices} scenario={scenario} />

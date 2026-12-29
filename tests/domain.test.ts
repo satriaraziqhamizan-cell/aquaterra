@@ -163,3 +163,47 @@ test('PFVI calculatePfvi menghitung Eq. (1)-(4) dan menolak input tidak lengkap'
     assert.ok(ok.pfvi > 120 && ok.pfvi <= 300);
   }
 });
+
+test('batas tepat 7 hari (toleransi float) dan label belum cukup tidak pernah "7.0 dari 7 hari"', () => {
+  const now = Date.parse('2026-12-29T06:00:00Z');
+
+  // Kasus tepat 7 hari dengan selisih presisi floating-point sangat kecil
+  const exact7dWithDrift = computeWaterTableTrend([
+    { recordedAt: new Date(now - 7 * DAY_MS + 10), value: 20 },
+    { recordedAt: new Date(now - 3 * DAY_MS), value: 24 },
+    { recordedAt: new Date(now), value: 27 },
+  ]);
+  assert.equal(exact7dWithDrift.enoughData, true);
+  assert.equal(exact7dWithDrift.spanDays, 7);
+
+  // Kasus 6.96 hari: tetap belum cukup, tetapi spanDays harus dibulatkan ke bawah (6.9), bukan 7.0
+  const almost7d = computeWaterTableTrend([
+    { recordedAt: new Date(now - 6.96 * DAY_MS), value: 20 },
+    { recordedAt: new Date(now - 3 * DAY_MS), value: 22 },
+    { recordedAt: new Date(now), value: 25 },
+  ]);
+  assert.equal(almost7d.enoughData, false);
+  assert.equal(almost7d.spanDays, 6.9);
+  assert.ok(!almost7d.label.includes('7.0 dari 7 hari'));
+  assert.ok(!almost7d.label.includes('7 dari 7 hari'));
+
+  const forecastAlmost7d = computeForecastWithHoldout([
+    { recordedAt: new Date(now - 6.96 * DAY_MS), value: 20 },
+    { recordedAt: new Date(now - 4 * DAY_MS), value: 22 },
+    { recordedAt: new Date(now - 2 * DAY_MS), value: 24 },
+    { recordedAt: new Date(now), value: 26 },
+  ]);
+  assert.equal(forecastAlmost7d.enoughForForecast, false);
+  assert.equal(forecastAlmost7d.spanDays, 6.9);
+
+  // Demo 7d dengan 28 titik harus selalu dianggap >= 7 hari (enoughData: true)
+  const demo7dSeries = Array.from({ length: 28 }, (_, idx) => {
+    const i = 27 - idx;
+    return {
+      recordedAt: new Date(now - (i / 27) * 7 * DAY_MS),
+      value: 20 + idx * 0.2,
+    };
+  });
+  const demoTrend = computeWaterTableTrend(demo7dSeries);
+  assert.equal(demoTrend.enoughData, true);
+});

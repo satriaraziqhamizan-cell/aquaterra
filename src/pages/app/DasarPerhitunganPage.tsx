@@ -190,28 +190,6 @@ export default function DasarPerhitunganPage() {
               Catatan lokasi: {WATER_TABLE_REFERENCES.paperNote}
             </span>
           </li>
-          <li>
-            <strong className="text-[#102019]">
-              Taufik, M.; Haikal, M.; Widyastuti, M.T.; Arif, C.; Santikayasa, I.P. (2023). The Impact of Rewetting Peatland on Fire Hazard in Riau, Indonesia. Sustainability 2023, 15, 2169.
-            </strong>{' '}
-            —{' '}
-            <a
-              href="https://doi.org/10.3390/su15032169"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-[#15704c] hover:text-[#0e4a33] hover:underline"
-            >
-              https://doi.org/10.3390/su15032169
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-            <span className="block text-xs text-[#647b73]">
-              Catatan: dasar Persamaan (1)–(4) pada menu <strong>PFVI (Riset)</strong>.
-              Hanya tersedia sebagai kalkulator manual/simulasi karena sensor ESP32
-              belum mengukur suhu udara maksimum (T<sub>m</sub>), curah hujan tahunan
-              lokal (R<sub>0</sub>) belum ditentukan, dan kelembapan sensor belum
-              ternormalisasi ke &theta; (0–1). Studi dilakukan di Riau, bukan Muaro Jambi.
-            </span>
-          </li>
         </ul>
       </section>
 

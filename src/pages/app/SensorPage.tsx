@@ -43,6 +43,7 @@ export default function SensorPage({
   );
   const [range, setRange] = useState<'24h' | '7d' | '30d'>('7d');
   const [points, setPoints] = useState<HistoryPoint[]>([]);
+  const [history30d, setHistory30d] = useState<HistoryPoint[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -108,6 +109,47 @@ export default function SensorPage({
     };
   }, [mode, activeDeviceId, scenario, range]);
 
+  // Selalu muat riwayat 30 hari untuk menghitung tren muka air, apa pun rentang grafik yang dipilih
+  useEffect(() => {
+    if (!activeDeviceId) {
+      setHistory30d([]);
+      return;
+    }
+
+    if (mode === 'demo') {
+      setHistory30d(getDemoHistory(activeDeviceId, scenario, '30d'));
+      return;
+    }
+
+    if (range === '30d') {
+      setHistory30d(points);
+      return;
+    }
+
+    let cancelled = false;
+    authFetch(
+      `/api/readings?device_id=${encodeURIComponent(activeDeviceId)}&range=30d`
+    )
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) {
+          const ordered = [...(data.readings as HistoryPoint[])].sort(
+            (a, b) =>
+              new Date(a.recordedAt).getTime() - new Date(b.recordedAt).getTime()
+          );
+          setHistory30d(ordered);
+        }
+      })
+      .catch(() => {
+        // Jangan timpa error grafik utama; tren akan memakai riwayat yang ada
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, activeDeviceId, scenario, range, points]);
+
   useEffect(() => {
     if (!activeDeviceId) return;
     if (mode === 'demo') return;
@@ -168,12 +210,12 @@ export default function SensorPage({
   const trendSummary = useMemo(
     () =>
       computeWaterTableTrend(
-        points.map((p) => ({
+        history30d.map((p) => ({
           recordedAt: p.recordedAt,
           value: p.waterTableDepth,
         }))
       ),
-    [points]
+    [history30d]
   );
 
   const maxMoistureVal = useMemo(() => {
@@ -379,7 +421,7 @@ export default function SensorPage({
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-2xl border border-[#e4ebe7] bg-white p-5 shadow-xs">
           <p className="text-xs text-[#647b73]">
-            Tren muka air (regresi linear seluruh titik valid · informasi saja)
+            Tren muka air 30 hari (regresi linear seluruh titik valid · informasi saja)
           </p>
           <p className="mt-1 font-mono text-lg font-semibold text-[#102019] tabular-nums">
             {trendSummary.enoughData && trendSummary.slopeCmPerDay !== null
