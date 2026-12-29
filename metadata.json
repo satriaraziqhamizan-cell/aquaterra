@@ -1,0 +1,6 @@
+{
+  "name": "GAMBUT-SENTINEL",
+  "description": "Sistem pemantauan hidrologi gambut (studi kasus Muaro Jambi) yang terhubung dengan unit sensor ESP32.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
