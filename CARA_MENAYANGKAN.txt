@@ -1,0 +1,50 @@
+CARA MENAYANGKAN WEB APP DI GITHUB PAGES
+
+1. Ekstrak aquaterra-siap-unggah.zip di laptop, lalu buka foldernya.
+2. Buka repo aquaterra di GitHub. Pilih Add file > Upload files.
+3. Blok semua isi folder tadi (bukan foldernya), seret ke halaman itu,
+   tunggu sampai semuanya masuk, lalu tekan Commit changes.
+4. Buka Settings > Pages. Di bagian Branch pilih main, ganti /(root)
+   menjadi /docs, lalu tekan Save.
+5. Tunggu beberapa menit, buka https://satriaraziqhamizan-cell.github.io/aquaterra/
+   Bila masih putih, tekan Ctrl + F5.
+6. Pilih "Coba tanpa akun", lalu skenario "Awal kemarau", untuk melihat
+   Sisa Hari & Air dan Uji Sekat.
+
+CATATAN
+- Yang tampil ke juri adalah isi folder docs. Mengubah kode di src saja tidak
+  mengubah halaman yang tayang. Jalankan "npm install" lalu
+  "npm run build:pages", kemudian unggah folder docs yang baru.
+- Kode di AI Studio tidak ikut berubah. Kalau dari sana dikirim lagi ke
+  GitHub, perubahan ini bisa tertimpa.
+- Nama repo harus tetap aquaterra. Bila diganti, ubah PAGES_BASE di
+  vite.config.ts lalu bangun ulang.
+- Versi ini tanpa server, jadi hanya mode demo yang berjalan. Masuk dengan
+  akun butuh server dan database seperti di DEPLOY.md.
+- Folder .aistudio dari zip asli tidak disertakan karena tidak dipakai web app.
+
+BERKAS YANG BERUBAH
+Baru:
+  src/lib/hidrologi.ts, src/lib/basePath.ts,
+  src/components/StatusSisaHariBadge.tsx,
+  src/pages/app/SisaHariPage.tsx, src/pages/app/UjiSekatPage.tsx,
+  tests/hidrologi.test.ts, docs/ (hasil build)
+Diubah:
+  README.md
+  package-lock.json
+  package.json
+  server.ts
+  src/App.tsx
+  src/components/SensorChart.tsx
+  src/data/demoSimulation.ts
+  src/db/queries.ts
+  src/pages/DashboardShell.tsx
+  src/pages/LandingPage.tsx
+  src/pages/LoginPage.tsx
+  src/pages/app/DasarPerhitunganPage.tsx
+  src/pages/app/PanduanPage.tsx
+  src/pages/app/RekomendasiPage.tsx
+  src/pages/app/RingkasanPage.tsx
+  src/types.ts
+  tsconfig.json
+  vite.config.ts

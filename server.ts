@@ -14,6 +14,7 @@ import {
   users,
 } from './src/db/schema.ts';
 import {
+  getDailyHydrology,
   getLatestReadingsPerDevice,
   getReadingsByRange,
   listDevicesWithStatus,
@@ -350,6 +351,24 @@ app.get(
     } catch (error) {
       res.status(500).json({
         error: error instanceof Error ? error.message : 'Gagal memuat riwayat.',
+      });
+    }
+  }
+);
+
+// Data harian 60 hari untuk Sisa Hari Aman, kebutuhan air, dan uji sekat
+app.get(
+  '/api/hydrology/daily',
+  apiLimiter,
+  requireAuth,
+  requireRole(['admin', 'petugas', 'tamu']),
+  async (_req: AuthRequest, res: Response) => {
+    try {
+      res.json({ days: 60, daily: await getDailyHydrology(60) });
+    } catch (error) {
+      res.status(500).json({
+        error:
+          error instanceof Error ? error.message : 'Gagal memuat data harian.',
       });
     }
   }

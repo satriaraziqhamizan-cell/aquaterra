@@ -5,6 +5,7 @@ import {
   CloudRain,
   Droplets,
   HelpCircle,
+  Hourglass,
   Thermometer,
   Waves,
   Wifi,
@@ -13,6 +14,7 @@ import {
 import {
   DemoDeviceReading,
   DemoScenario,
+  HidrologiPerangkat,
   SCENARIO_LABELS,
   UserRole,
 } from '../../types';
@@ -20,6 +22,8 @@ import {
   WATER_TABLE_REFERENCES,
   type WaterTableStatus,
 } from '../../lib/waterStatus';
+import { StatusSisaHariBadge } from '../../components/StatusSisaHariBadge';
+import { teksSisaHari, urutkanPrioritas } from '../../lib/hidrologi';
 import {
   getScenarioSummary,
   type DemoAlertItem,
@@ -29,12 +33,14 @@ interface RingkasanPageProps {
   mode: 'demo' | 'auth';
   role?: UserRole;
   devices: DemoDeviceReading[];
+  hidrologi: HidrologiPerangkat[];
   alerts?: DemoAlertItem[];
   scenario?: DemoScenario;
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
   onNavigateSensor: () => void;
+  onNavigateSisaHari: () => void;
   onNavigateBasis: () => void;
   onNavigateSettings?: () => void;
 }
@@ -69,12 +75,14 @@ export default function RingkasanPage({
   mode,
   role = 'tamu',
   devices,
+  hidrologi,
   alerts = [],
   scenario = 'normal',
   loading = false,
   error = null,
   onRetry,
   onNavigateSensor,
+  onNavigateSisaHari,
   onNavigateBasis,
   onNavigateSettings,
 }: RingkasanPageProps) {
@@ -149,6 +157,8 @@ export default function RingkasanPage({
   const offlineCount = devices.length - onlineCount;
   const statusStyle = getStatusStyle(primary.waterTableStatus);
   const StatusIcon = statusStyle.icon;
+  const prioritas = urutkanPrioritas(hidrologi);
+  const perId = new Map(hidrologi.map((h) => [h.device.deviceId, h.hidrologi]));
 
   return (
     <div className="space-y-6">
@@ -233,6 +243,56 @@ export default function RingkasanPage({
             Lihat dasar perhitungan
           </button>
         </div>
+      </section>
+
+      {/* Sisa Hari Aman: titik mana yang didahulukan */}
+      <section className="rounded-2xl border border-[#e4ebe7] bg-white shadow-xs">
+        <div className="flex flex-col justify-between gap-2 border-b border-[#e4ebe7] px-6 py-4 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2">
+            <Hourglass className="h-4 w-4 shrink-0 text-[#15704c]" />
+            <div>
+              <h2 className="text-base font-semibold text-[#102019]">
+                Titik yang didahulukan{mode === 'demo' ? ' (SIMULASI)' : ''}
+              </h2>
+              <p className="text-xs text-[#647b73]">
+                Diurutkan dari Sisa Hari Aman terpendek, dengan anggapan tidak
+                turun hujan.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onNavigateSisaHari}
+            className="min-h-[44px] self-start text-xs font-semibold text-[#15704c] hover:text-[#0e4a33] hover:underline sm:self-auto"
+          >
+            Buka sisa hari &amp; kebutuhan air
+          </button>
+        </div>
+        <ol className="grid grid-cols-1 divide-y divide-[#eff4f1] lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+          {prioritas.slice(0, 3).map(({ device, hidrologi: h }, i) => (
+            <li key={device.deviceId} className="px-6 py-4">
+              <p className="text-xs text-[#647b73]">
+                {i + 1}. {device.deviceId} · {device.name}
+              </p>
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="font-mono text-2xl font-semibold text-[#102019] tabular-nums">
+                  {teksSisaHari(h.ramal)}
+                </span>
+                <StatusSisaHariBadge status={h.ramal.status} />
+              </div>
+              <p className="mt-1 text-xs text-[#435a52]">
+                {h.ramal.lajuSurut === null
+                  ? h.ramal.keterangan
+                  : h.ramal.lajuSurut > 0
+                    ? `Surut ${h.ramal.lajuSurut.toFixed(2)} cm/hari`
+                    : 'Muka air sedang naik'}
+                {h.takar && h.takar.m3PerHa > 0
+                  ? ` · perlu ${Math.round(h.takar.m3PerHa)} m³ air/ha`
+                  : ''}
+              </p>
+            </li>
+          ))}
+        </ol>
       </section>
 
       {/* 4 Parameter Cards */}
@@ -336,7 +396,7 @@ export default function RingkasanPage({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[780px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-[#e4ebe7] bg-[#f5f8f6] text-xs font-medium text-[#435a52]">
                 <th className="px-6 py-3">Perangkat</th>
@@ -344,6 +404,7 @@ export default function RingkasanPage({
                 <th className="px-4 py-3 text-right">Muka Air</th>
                 <th className="px-4 py-3 text-right">Lembap (Relatif / ADC)</th>
                 <th className="px-4 py-3 text-right">Suhu (data)</th>
+                <th className="px-4 py-3 text-right">Sisa Hari Aman</th>
                 <th className="px-6 py-3">Status Muka Air</th>
               </tr>
             </thead>
@@ -396,6 +457,11 @@ export default function RingkasanPage({
                       {d.soilTemperature === null
                         ? 'null'
                         : `${d.soilTemperature.toFixed(1)} °C`}
+                    </td>
+                    <td className="px-4 py-3.5 text-right font-mono text-xs text-[#102019] tabular-nums">
+                      {perId.has(d.deviceId)
+                        ? teksSisaHari(perId.get(d.deviceId)!.ramal)
+                        : '—'}
                     </td>
                     <td className="px-6 py-3.5">
                       <span

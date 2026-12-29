@@ -13,6 +13,7 @@ import {
   signOut,
   updateProfile,
 } from 'firebase/auth';
+import { IS_STATIC_SITE } from '../lib/basePath';
 import { auth, signInWithGoogle } from '../lib/firebase';
 import { BrandLogo } from '../components/BrandLogo';
 import { APP_IDENTITY } from '../types';
@@ -228,6 +229,21 @@ export function LoginPage({
               Lupa sandi
             </button>
           </div>
+
+          {IS_STATIC_SITE && (
+            <p className="mt-4 rounded-xl border border-[#8a5a2b]/25 bg-[#faf6f1] px-3.5 py-3 text-xs leading-relaxed text-[#5c3d1e]">
+              Halaman ini versi tayang tanpa server, sehingga masuk dengan akun
+              belum tersedia. Semua fitur dapat dicoba lewat{' '}
+              <button
+                type="button"
+                onClick={onOpenDemo}
+                className="font-semibold underline hover:text-[#102019]"
+              >
+                mode demo
+              </button>
+              .
+            </p>
+          )}
 
           {error && (
             <div

@@ -46,8 +46,8 @@ const SIX_STEPS = [
   },
   {
     num: '04',
-    title: 'Tren',
-    desc: 'Data historis ditampilkan dalam grafik 24 jam, 7 hari, 30 hari, serta perkiraan linear 3 hari sederhana.',
+    title: 'Ramal dan takar',
+    desc: 'Data harian diubah menjadi Sisa Hari Aman sebelum muka air melewati 40 cm dan kebutuhan air per hektare.',
     icon: TrendingUp,
   },
   {
@@ -59,7 +59,7 @@ const SIX_STEPS = [
   {
     num: '06',
     title: 'Verifikasi lapangan',
-    desc: 'Petugas mencatat foto, lokasi, hasil pengamatan, dan tindakan nyata di lokasi gambut.',
+    desc: 'Petugas mencatat foto, lokasi, hasil pengamatan, dan tindakan nyata. Hasil sekat kanal diuji dengan titik pembanding.',
     icon: ClipboardCheck,
   },
 ];

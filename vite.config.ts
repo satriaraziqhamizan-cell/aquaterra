@@ -4,8 +4,17 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+// `npm run build` -> dist/ untuk server Express (alamat akar '/').
+// `npm run build:pages` -> docs/ untuk GitHub Pages. Bila nama repo diganti,
+// ubah alamat ini sesuai nama repo yang baru.
+const PAGES_BASE = process.env.PAGES_BASE ?? '/aquaterra/';
+
+export default defineConfig(({mode}) => {
+  const isPages = mode === 'pages';
+  const outDir = isPages ? 'docs' : 'dist';
   return {
+    base: isPages ? PAGES_BASE : '/',
+    build: {outDir, emptyOutDir: true},
     plugins: [
       react(),
       tailwindcss(),
@@ -19,12 +28,24 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const distDir = path.resolve(import.meta.dirname, outDir);
           const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+        },
+      },
+      // GitHub Pages menyajikan 404.html untuk alamat dalam seperti /app/peta.
+      // Isinya sama dengan index.html supaya halaman bisa dimuat ulang.
+      {
+        name: 'github-pages-fallback',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error || !isPages) return;
+          const dir = path.resolve(import.meta.dirname, outDir);
+          fs.copyFileSync(path.join(dir, 'index.html'), path.join(dir, '404.html'));
+          fs.writeFileSync(path.join(dir, '.nojekyll'), '');
         },
       },
     ],

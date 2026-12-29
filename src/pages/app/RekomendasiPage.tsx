@@ -1,20 +1,21 @@
-import { AlertTriangle, CheckCircle2, Info, Wrench } from 'lucide-react';
-import { DemoDeviceReading } from '../../types';
+import { AlertTriangle, CheckCircle2, Hourglass, Info, Wrench } from 'lucide-react';
+import { HIDROLOGI } from '../../lib/hidrologi';
+import { HidrologiPerangkat } from '../../types';
 import { WATER_TABLE_REFERENCES } from '../../lib/waterStatus';
 
 interface RekomendasiPageProps {
   mode: 'demo' | 'auth';
-  devices: DemoDeviceReading[];
+  items: HidrologiPerangkat[];
 }
 
 interface RuleAdvice {
-  kind: 'teknis' | 'lingkungan' | 'rutin';
+  kind: 'teknis' | 'lingkungan' | 'ramalan' | 'rutin';
   title: string;
   detail: string;
   reason: string;
 }
 
-function buildAdviceForDevice(d: DemoDeviceReading): RuleAdvice[] {
+function buildAdviceForDevice({ device: d, hidrologi }: HidrologiPerangkat): RuleAdvice[] {
   const list: RuleAdvice[] = [];
 
   if (!d.online) {
@@ -53,6 +54,36 @@ function buildAdviceForDevice(d: DemoDeviceReading): RuleAdvice[] {
     });
   }
 
+  const { ramal, takar, dayaSimpan } = hidrologi;
+  const asalSy = dayaSimpan.dariData
+    ? `Sy ${dayaSimpan.sy.toFixed(2)} dari ${dayaSimpan.kejadian} kejadian hujan`
+    : `Sy nilai awal ${dayaSimpan.sy.toFixed(2)}`;
+
+  if (ramal.status === 'Terlewati' && takar) {
+    list.push({
+      kind: 'ramalan',
+      title: `Siapkan air sekitar ${Math.round(takar.m3PerHa)} m³ per hektare`,
+      detail:
+        'Angka ini kebutuhan paling sedikit untuk mengembalikan muka air ke 40 cm, belum termasuk air yang lolos kembali ke kanal.',
+      reason: `Muka air ${ramal.kedalaman?.toFixed(1)} cm, ${asalSy}.`,
+    });
+  } else if (
+    (ramal.status === 'Awas' || ramal.status === 'Siaga') &&
+    ramal.sisaHari !== null &&
+    ramal.lajuSurut !== null
+  ) {
+    const hari = Math.floor(ramal.sisaHari);
+    list.push({
+      kind: 'ramalan',
+      title:
+        ramal.status === 'Awas'
+          ? `Dahulukan kunjungan ke titik ini, sisa sekitar ${hari} hari`
+          : `Jadwalkan kunjungan, sisa sekitar ${hari} hari`,
+      detail: `Bila tetap tanpa hujan ${HIDROLOGI.hariProyeksi} hari, perlu sekitar ${Math.round(takar?.m3PerHaProyeksi ?? 0)} m³ air per hektare untuk kembali ke 40 cm. Periksa juga kondisi sekat dan kanal terdekat.`,
+      reason: `Muka air ${ramal.kedalaman?.toFixed(1)} cm, surut ${ramal.lajuSurut.toFixed(2)} cm/hari, ${asalSy}.`,
+    });
+  }
+
   if (list.length === 0) {
     list.push({
       kind: 'rutin',
@@ -67,9 +98,9 @@ function buildAdviceForDevice(d: DemoDeviceReading): RuleAdvice[] {
 
 export default function RekomendasiPage({
   mode,
-  devices,
+  items,
 }: RekomendasiPageProps) {
-  if (devices.length === 0) {
+  if (items.length === 0) {
     return (
       <section className="rounded-2xl border border-[#e4ebe7] bg-white p-8 text-center">
         <h1 className="text-xl font-bold text-[#102019]">
@@ -90,8 +121,8 @@ export default function RekomendasiPage({
         </h1>
         <p className="mt-1 text-sm text-[#435a52]">
           Saran hanya mengikuti status muka air ({WATER_TABLE_REFERENCES.regulationTitle}:{' '}
-          {WATER_TABLE_REFERENCES.limitCm} cm), sensor rusak (null), atau perangkat
-          offline.
+          {WATER_TABLE_REFERENCES.limitCm} cm), Sisa Hari Aman, kebutuhan air,
+          sensor rusak (null), atau perangkat offline.
         </p>
       </div>
 
@@ -106,8 +137,9 @@ export default function RekomendasiPage({
       </div>
 
       <div className="space-y-5">
-        {devices.map((d) => {
-          const adviceList = buildAdviceForDevice(d);
+        {items.map((item) => {
+          const d = item.device;
+          const adviceList = buildAdviceForDevice(item);
           return (
             <section
               key={d.deviceId}
@@ -129,18 +161,24 @@ export default function RekomendasiPage({
                   const Icon =
                     adv.kind === 'lingkungan'
                       ? AlertTriangle
+                      : adv.kind === 'ramalan'
+                        ? Hourglass
                       : adv.kind === 'teknis'
                         ? Wrench
                         : CheckCircle2;
                   const tone =
                     adv.kind === 'lingkungan'
                       ? 'text-[#b91c1c]'
+                      : adv.kind === 'ramalan'
+                        ? 'text-[#0e5b8c]'
                       : adv.kind === 'teknis'
                         ? 'text-[#8a5a2b]'
                         : 'text-[#15704c]';
                   const kindLabel =
                     adv.kind === 'lingkungan'
                       ? 'Batas 40 cm'
+                      : adv.kind === 'ramalan'
+                        ? 'Sisa hari dan kebutuhan air'
                       : adv.kind === 'teknis'
                         ? 'Teknis'
                         : 'Pemantauan rutin';

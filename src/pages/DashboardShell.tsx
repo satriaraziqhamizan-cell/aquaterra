@@ -1,9 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   ClipboardCheck,
   Compass,
   FileText,
+  GitCompareArrows,
+  Hourglass,
   LayoutDashboard,
   LogOut,
   Map,
@@ -22,9 +24,11 @@ import { BrandLogo } from '../components/BrandLogo';
 import {
   getDemoAlerts,
   getDemoDevices,
+  getDemoHarian,
   type DemoAlertItem,
 } from '../data/demoSimulation';
 import { authFetch } from '../lib/firebase';
+import { hitungHidrologi, type DataHarian } from '../lib/hidrologi';
 import {
   APP_IDENTITY,
   AppSection,
@@ -32,12 +36,15 @@ import {
   DemoDeviceReading,
   DemoScenario,
   DemoSession,
+  HidrologiPerangkat,
   ROLE_LABELS,
   SCENARIO_LABELS,
   UserRole,
 } from '../types';
 
 const RingkasanPage = lazy(() => import('./app/RingkasanPage'));
+const SisaHariPage = lazy(() => import('./app/SisaHariPage'));
+const UjiSekatPage = lazy(() => import('./app/UjiSekatPage'));
 const PetaPage = lazy(() => import('./app/PetaPage'));
 const SensorPage = lazy(() => import('./app/SensorPage'));
 const DasarPerhitunganPage = lazy(() => import('./app/DasarPerhitunganPage'));
@@ -107,6 +114,8 @@ const NAV_ITEMS: Array<{
   adminOnly?: boolean;
 }> = [
   { id: 'ringkasan', label: 'Ringkasan', shortLabel: 'Ringkas', icon: LayoutDashboard },
+  { id: 'sisa-hari', label: 'Sisa Hari & Air', shortLabel: 'Sisa Hari', icon: Hourglass },
+  { id: 'uji-sekat', label: 'Uji Sekat', shortLabel: 'Uji', icon: GitCompareArrows },
   { id: 'peta', label: 'Peta', shortLabel: 'Peta', icon: Map },
   { id: 'sensor', label: 'Sensor', shortLabel: 'Sensor', icon: Waves },
   { id: 'dasar-perhitungan', label: 'Dasar Perhitungan', shortLabel: 'Dasar', icon: Scale },
@@ -119,8 +128,8 @@ const NAV_ITEMS: Array<{
   { id: 'pengaturan', label: 'Pengaturan', shortLabel: 'Atur', icon: Settings, adminOnly: true },
 ];
 
-const MOBILE_PRIMARY_IDS: AppSection[] = ['ringkasan', 'peta', 'sensor', 'dasar-perhitungan'];
-const SCENARIOS: DemoScenario[] = ['normal', 'pengeringan', 'pembasahan', 'sensor_rusak'];
+const MOBILE_PRIMARY_IDS: AppSection[] = ['ringkasan', 'sisa-hari', 'peta', 'sensor'];
+const SCENARIOS: DemoScenario[] = ['normal', 'awal_kemarau', 'pengeringan', 'pembasahan', 'sensor_rusak'];
 
 function mapApiDevice(item: ApiLatestDevice): DemoDeviceReading {
   const lastSeenText = item.lastSeenAt
@@ -192,6 +201,7 @@ export function DashboardShell({
 
   const [apiDevices, setApiDevices] = useState<DemoDeviceReading[]>([]);
   const [apiAlerts, setApiAlerts] = useState<DemoAlertItem[]>([]);
+  const [apiHarian, setApiHarian] = useState<Record<string, DataHarian[]>>({});
   const [apiLoading, setApiLoading] = useState(mode === 'auth');
   const [apiError, setApiError] = useState<string | null>(null);
 
@@ -200,9 +210,10 @@ export function DashboardShell({
     setApiLoading(true);
     setApiError(null);
     try {
-      const [devRes, alertRes] = await Promise.all([
+      const [devRes, alertRes, harianRes] = await Promise.all([
         authFetch('/api/devices/latest'),
         authFetch('/api/alerts'),
+        authFetch('/api/hydrology/daily'),
       ]);
       const devData = await devRes.json();
       if (!devRes.ok) {
@@ -230,6 +241,17 @@ export function DashboardShell({
       } else {
         setApiAlerts([]);
       }
+
+      const kelompok: Record<string, DataHarian[]> = {};
+      if (harianRes.ok) {
+        const { daily } = (await harianRes.json()) as {
+          daily: Array<DataHarian & { deviceId: string }>;
+        };
+        for (const { deviceId, ...hari } of daily) {
+          (kelompok[deviceId] ??= []).push(hari);
+        }
+      }
+      setApiHarian(kelompok);
     } catch (err) {
       setApiError(
         err instanceof Error ? err.message : 'Gagal terhubung ke server.'
@@ -257,14 +279,31 @@ export function DashboardShell({
   }, []);
 
   const scenario = demoSession?.scenario ?? 'normal';
-  const devices =
-    mode === 'demo' && demoSession
-      ? getDemoDevices(demoSession.scenario)
-      : apiDevices;
+  const devices = useMemo(
+    () => (mode === 'demo' ? getDemoDevices(scenario) : apiDevices),
+    [mode, scenario, apiDevices]
+  );
   const alerts =
     mode === 'demo' && demoSession
       ? getDemoAlerts(demoSession.scenario)
       : apiAlerts;
+
+  // Satu sumber hitungan Ramal & Takar untuk Ringkasan, Sisa Hari, dan Rekomendasi
+  const hidrologi = useMemo<HidrologiPerangkat[]>(
+    () =>
+      devices.map((device) => {
+        const harian =
+          mode === 'demo'
+            ? getDemoHarian(device.deviceId, scenario)
+            : (apiHarian[device.deviceId] ?? []);
+        return {
+          device,
+          harian,
+          hidrologi: hitungHidrologi(harian, device.waterTableDepth),
+        };
+      }),
+    [mode, scenario, apiHarian, devices]
+  );
 
   const visibleNav = NAV_ITEMS.filter(
     (item) => !item.adminOnly || role === 'admin'
@@ -283,14 +322,36 @@ export function DashboardShell({
             mode={mode}
             role={role}
             devices={devices}
+            hidrologi={hidrologi}
             alerts={alerts}
             scenario={demoSession?.scenario}
             loading={mode === 'auth' && apiLoading}
             error={mode === 'auth' ? apiError : null}
             onRetry={mode === 'auth' ? () => void fetchLiveDevices() : undefined}
             onNavigateSensor={() => selectSection('sensor')}
+            onNavigateSisaHari={() => selectSection('sisa-hari')}
             onNavigateBasis={() => selectSection('dasar-perhitungan')}
             onNavigateSettings={() => selectSection('pengaturan')}
+          />
+        );
+      case 'sisa-hari':
+        return (
+          <SisaHariPage
+            mode={mode}
+            items={hidrologi}
+            loading={mode === 'auth' && apiLoading}
+          />
+        );
+      case 'uji-sekat':
+        return (
+          <UjiSekatPage
+            key={`${mode}-${scenario}`}
+            mode={mode}
+            items={hidrologi}
+            scenario={scenario}
+            onOpenContoh={
+              onChangeScenario ? () => onChangeScenario('awal_kemarau') : undefined
+            }
           />
         );
       case 'peta':
@@ -318,7 +379,7 @@ export function DashboardShell({
           <PrediksiPage mode={mode} devices={devices} scenario={scenario} />
         );
       case 'rekomendasi':
-        return <RekomendasiPage mode={mode} devices={devices} />;
+        return <RekomendasiPage mode={mode} items={hidrologi} />;
       case 'verifikasi':
         return <VerifikasiPage mode={mode} role={role} devices={devices} />;
       case 'riwayat':

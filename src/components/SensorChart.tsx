@@ -13,7 +13,12 @@ interface SensorChartProps {
   color: string;
   points: ChartPoint[];
   variant?: 'line' | 'bar';
-  referenceLine?: { value: number; label: string; color?: string };
+  referenceLine?: {
+    value: number;
+    label: string;
+    color?: string;
+    labelAlign?: 'start' | 'end';
+  };
   yMinOverride?: number;
   yMaxOverride?: number;
   invertY?: boolean;
@@ -195,9 +200,9 @@ export function SensorChart({
               strokeDasharray="5 4"
             />
             <text
-              x={width - padR}
+              x={referenceLine.labelAlign === 'start' ? padL + 6 : width - padR}
               y={refY - 5}
-              textAnchor="end"
+              textAnchor={referenceLine.labelAlign ?? 'end'}
               fill={referenceLine.color ?? '#8a5a2b'}
               className="text-[10px] font-semibold"
             >

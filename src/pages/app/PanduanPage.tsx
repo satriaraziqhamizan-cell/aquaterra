@@ -44,7 +44,27 @@ export default function PanduanPage() {
 
       <section className="rounded-2xl border border-[#e4ebe7] bg-white p-6 shadow-xs">
         <h2 className="text-base font-semibold text-[#102019]">
-          3. Deteksi offline &amp; batas keputusan
+          3. Membaca sisa hari, kebutuhan air, dan uji sekat
+        </h2>
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-[#435a52]">
+          <li>
+            <strong>Sisa Hari &amp; Air</strong>: datangi titik paling atas lebih
+            dulu. Siaga berarti tersisa 7 sampai 14 hari, Awas kurang dari 7 hari.
+          </li>
+          <li>
+            <strong>Kebutuhan air</strong>: kalikan angka m³ per hektare dengan luas
+            petak untuk memperkirakan air yang perlu disiapkan.
+          </li>
+          <li>
+            <strong>Uji Sekat</strong>: pilih titik bersekat, titik serupa tanpa
+            sekat, dan tanggal pemasangan. Perlu tujuh hari data sebelum dan sesudah.
+          </li>
+        </ul>
+      </section>
+
+      <section className="rounded-2xl border border-[#e4ebe7] bg-white p-6 shadow-xs">
+        <h2 className="text-base font-semibold text-[#102019]">
+          4. Deteksi offline &amp; batas keputusan
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-[#435a52]">
           Unit ESP32 otomatis ditandai <strong>offline</strong> apabila tidak mengirim
@@ -56,7 +76,7 @@ export default function PanduanPage() {
 
       <section className="rounded-2xl border border-[#e4ebe7] bg-white p-6 shadow-xs">
         <h2 className="text-base font-semibold text-[#102019]">
-          4. Wiring, keselamatan &amp; kalibrasi ESP32
+          5. Wiring, keselamatan &amp; kalibrasi ESP32
         </h2>
         <ul className="mt-3 space-y-1.5 font-mono text-xs text-[#435a52]">
           <li>Kelembapan kapasitif → GPIO34 (ADC1; kalibrasi DRY_ADC / WET_ADC)</li>
@@ -83,7 +103,7 @@ export default function PanduanPage() {
 
       <section className="rounded-2xl border border-[#e4ebe7] bg-white p-6 shadow-xs">
         <h2 className="text-base font-semibold text-[#102019]">
-          5. Panduan kalibrasi gravimetri kelembapan gambut
+          6. Panduan kalibrasi gravimetri kelembapan gambut
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-[#435a52]">
           Sensor kelembapan kapasitif hanya memberi <strong>nilai ADC mentah</strong>{' '}

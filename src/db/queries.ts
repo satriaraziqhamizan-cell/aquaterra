@@ -202,6 +202,40 @@ export async function getReadingsByRange(params: {
   }
 }
 
+/**
+ * Data harian tiap perangkat (hari kalender WIB): median muka air dan jumlah hujan.
+ * Diringkas di database supaya bacaan per beberapa menit tidak perlu dikirim ke peramban.
+ */
+export async function getDailyHydrology(days: number) {
+  try {
+    const hasil = await db.execute<{
+      device_id: string;
+      tanggal: string;
+      muka_air: number | null;
+      hujan: number | null;
+    }>(sql`
+      SELECT
+        ${readings.deviceId} AS device_id,
+        to_char(${readings.recordedAt} AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS tanggal,
+        percentile_cont(0.5) WITHIN GROUP (ORDER BY ${readings.waterTableDepth}) AS muka_air,
+        sum(${readings.rainfall}) AS hujan
+      FROM ${readings}
+      WHERE ${readings.recordedAt} >= now() - make_interval(days => ${days})
+      GROUP BY 1, 2
+      ORDER BY 1, 2
+    `);
+    return hasil.rows.map((r) => ({
+      deviceId: r.device_id,
+      tanggal: r.tanggal,
+      mukaAir: r.muka_air === null ? null : Number(r.muka_air),
+      hujan: r.hujan === null ? null : Number(r.hujan),
+    }));
+  } catch (error) {
+    console.error('Failed to fetch daily hydrology:', error);
+    throw new Error('Gagal memuat data harian muka air.', { cause: error });
+  }
+}
+
 export async function reconcileReadingAlerts(params: {
   deviceId: string;
   readingId: number;

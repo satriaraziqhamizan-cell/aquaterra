@@ -21,6 +21,20 @@ Sistem pemantauan hidrologi lahan gambut (studi kasus **Muaro Jambi, Jambi**) be
 
 Sistem ini **tidak** memutuskan pembukaan atau penutupan sekat kanal secara otomatis.
 
+## Ramal, Takar, dan Uji
+Seluruh rumus ada di `src/lib/hidrologi.ts` dan diuji di `tests/hidrologi.test.ts`.
+- **Sisa Hari Aman** = `(40 - d) / r`. `d` kedalaman muka air (cm), `r` laju surut (cm/hari) dari median kemiringan Theil-Sen tujuh data harian terakhir, dengan anggapan tidak turun hujan. Status: Aman (> 14 hari atau tidak surut), Siaga (7-14), Awas (< 7), Terlewati (d > 40 cm).
+- **Kebutuhan air** = `Sy x (d - 40) x 100` m3/ha. `Sy` dipelajari dari paling sedikit tiga kejadian hujan >= 10 mm; sebelum itu dipakai nilai awal 0,15.
+- **Uji sekat** = perubahan laju surut titik bersekat dikurangi perubahan laju surut titik pembanding, tujuh hari sebelum dan sesudah, lalu dinyatakan sebagai hari yang diperoleh.
+
+Server menyediakan data harian lewat `GET /api/hydrology/daily` (60 hari, tidak perlu mengubah skema database). Mode demo punya skenario **Awal kemarau** untuk memperlihatkan ketiganya.
+
+## Menayangkan di GitHub Pages
+```bash
+npm run build:pages   # hasilnya di folder docs/
+```
+Unggah folder `docs`, lalu pilih **Settings > Pages > Branch: main, folder: /docs**. Versi ini statis, jadi hanya mode demo yang berjalan. Alamat dasarnya `/aquaterra/`; bila nama repo diganti, ubah `PAGES_BASE` di `vite.config.ts`.
+
 ## Dokumentasi Terkait
 - Panduan deploy & daftar periksa keamanan: [`DEPLOY.md`](DEPLOY.md)
 - Skema SQL PostgreSQL mandiri (Cloud SQL / Supabase): [`database/schema.sql`](database/schema.sql)
@@ -36,6 +50,7 @@ npm install
 npm run db:push
 npm run lint
 npm run build
+npm test
 npm run dev
 
 # Uji payload simulator tanpa mengirim ke server (SIMULASI):

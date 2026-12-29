@@ -4,6 +4,7 @@ import {
   computeRainfall7d,
   computeWaterTableTrend,
 } from '../lib/analytics';
+import { tanggalWib, type DataHarian } from '../lib/hidrologi';
 
 export interface HistoryPoint {
   id: string;
@@ -58,8 +59,8 @@ interface RawNode {
   waterTableDepth: number | null;
   soilTemperature: number | null;
   rainfall: number | null;
-  rainfall7d: number | null;
-  waterTrendCmPerDay: number | null;
+  rainfall7d?: number | null;
+  waterTrendCmPerDay?: number | null;
 }
 
 /** Konversi indeks relatif (%) ke perkiraan nilai ADC mentah 12-bit (SIMULASI, DRY=3200, WET=1400). */
@@ -69,6 +70,48 @@ function simulateAdcFromIndex(pct: number | null): number | null {
 }
 
 const SCENARIO_DATA: Record<DemoScenario, RawNode[]> = {
+  // Kemarau baru mulai: muka air masih dalam batas tetapi surut dengan laju berbeda.
+  awal_kemarau: [
+    {
+      deviceId: 'GS-JBI-001',
+      name: 'Titik Gambut Tanjung',
+      village: 'Tanjung, Kumpeh',
+      lat: -1.491,
+      lng: 103.854,
+      online: true,
+      lastSeenText: '2 menit lalu (SIMULASI)',
+      soilMoisture: 61.2,
+      waterTableDepth: 34.0,
+      soilTemperature: 29.1,
+      rainfall: 0.0,
+    },
+    {
+      deviceId: 'GS-JBI-002',
+      name: 'Titik Gambut Arang-Arang',
+      village: 'Arang-Arang, Kumpeh Ulu',
+      lat: -1.531,
+      lng: 103.802,
+      online: true,
+      lastSeenText: '4 menit lalu (SIMULASI)',
+      soilMoisture: 57.4,
+      waterTableDepth: 35.0,
+      soilTemperature: 29.6,
+      rainfall: 0.0,
+    },
+    {
+      deviceId: 'GS-JBI-003',
+      name: 'Titik Gambut Puding',
+      village: 'Puding, Kumpeh',
+      lat: -1.462,
+      lng: 103.908,
+      online: true,
+      lastSeenText: '3 menit lalu (SIMULASI)',
+      soilMoisture: 52.8,
+      waterTableDepth: 38.0,
+      soilTemperature: 29.3,
+      rainfall: 0.0,
+    },
+  ],
   normal: [
     {
       deviceId: 'GS-JBI-001',
@@ -259,6 +302,104 @@ const SCENARIO_DATA: Record<DemoScenario, RawNode[]> = {
   ],
 };
 
+/** Contoh tindakan sekat kanal untuk halaman Uji Sekat (SIMULASI). */
+export const DEMO_TINDAKAN = {
+  titikTindakan: 'GS-JBI-001',
+  titikPembanding: 'GS-JBI-002',
+  hariLalu: 10,
+} as const;
+
+export const DEMO_HARI = 60;
+
+interface PolaAir {
+  sy: number; // daya simpan air yang dipakai simulasi
+  surut: (hariLalu: number) => number; // cm/hari tanpa hujan
+  hujan: Record<number, number>; // hari yang lalu -> mm
+}
+
+/** Pola surut dan hujan tiap titik. Angka simulasi, bukan hasil ukur. */
+function getPolaAir(deviceId: string, scenario: DemoScenario): PolaAir {
+  const no = Number(deviceId.slice(-1)) || 1;
+  const sy = [0.16, 0.18, 0.14][no - 1] ?? 0.15;
+  switch (scenario) {
+    case 'awal_kemarau':
+      return {
+        sy,
+        // Sekat di titik 1 dipasang 10 hari lalu: surutnya melambat, titik 2 tidak
+        surut: (h) => {
+          if (h >= 30) return [1.2, 1.2, 1.5][no - 1];
+          if (no === 1) return h < DEMO_TINDAKAN.hariLalu ? 0.6 : 1.1;
+          if (no === 2) return h < DEMO_TINDAKAN.hariLalu ? 1.1 : 1.15;
+          return 0.4;
+        },
+        hujan: { 56: 18, 50: 20, 44: 16, 38: 19, 33: 17 },
+      };
+    case 'pengeringan':
+      return {
+        sy,
+        surut: (h) => (h < 30 ? [1.3, 1.6, 0.9][no - 1] : 1.4),
+        hujan: { 57: 20, 51: 24, 45: 18, 39: 25, 34: 22, 5: 1 },
+      };
+    case 'pembasahan':
+      return {
+        sy,
+        surut: () => [0.9, 0.8, 1.0][no - 1],
+        hujan: {
+          58: 12, 50: 12, 44: 12, 38: 12, 33: 12, 28: 11, 24: 10, 20: 12,
+          16: 11, 12: 11, 9: 5, 6: 10, 4: 7, 2: 12, 1: 4, 0: 3,
+        },
+      };
+    default:
+      return {
+        sy,
+        surut: () => [0.69, 0.61, 0.79][no - 1],
+        hujan: { 58: 11, 48: 12, 38: 10, 28: 12, 18: 11, 8: 11, 4: 0.8, 0: 0.4 },
+      };
+  }
+}
+
+/**
+ * Riwayat harian SIMULASI, indeks = berapa hari yang lalu (0 = sekarang).
+ * Disusun dari neraca air sederhana lalu digeser agar berakhir tepat di nilai
+ * kartu, sehingga grafik, prediksi, dan sisa hari memakai angka yang sama.
+ */
+function buatDeretHarian(node: RawNode, scenario: DemoScenario) {
+  const pola = getPolaAir(node.deviceId, scenario);
+  const no = Number(node.deviceId.slice(-1)) || 1;
+  const air: number[] = new Array(DEMO_HARI + 1).fill(0);
+  const hujan: number[] = new Array(DEMO_HARI + 1).fill(0);
+  for (let h = DEMO_HARI - 1; h >= 0; h--) {
+    hujan[h] = pola.hujan[h] ?? 0;
+    air[h] = air[h + 1] + pola.surut(h) - hujan[h] / (pola.sy * 10);
+  }
+  const geser = (node.waterTableDepth ?? 34) - air[0];
+  return {
+    hujan,
+    // Riak kecil (maks 0,25 cm) meniru ketidakteraturan bacaan harian
+    air: air.map((v, h) =>
+      Math.max(0, v + geser + (h === 0 ? 0 : 0.25 * Math.sin(h * 2.4 + no * 1.7)))
+    ),
+  };
+}
+
+/** Data harian SIMULASI 60 hari untuk Sisa Hari Aman, kebutuhan air, dan uji sekat. */
+export function getDemoHarian(deviceId: string, scenario: DemoScenario): DataHarian[] {
+  const nodes = SCENARIO_DATA[scenario];
+  const node = nodes.find((n) => n.deviceId === deviceId) ?? nodes[0];
+  const deret = buatDeretHarian(node, scenario);
+  const now = Date.now();
+  const hasil: DataHarian[] = [];
+  for (let h = DEMO_HARI; h >= 0; h--) {
+    const rusak = node.waterTableDepth === null && h < 3;
+    hasil.push({
+      tanggal: tanggalWib(new Date(now - h * 24 * 3600 * 1000)),
+      mukaAir: rusak ? null : Math.round(deret.air[h] * 10) / 10,
+      hujan: rusak ? null : deret.hujan[h],
+    });
+  }
+  return hasil;
+}
+
 export function getDemoDevices(scenario: DemoScenario): DemoDeviceReading[] {
   return SCENARIO_DATA[scenario].map((node) => {
     const history30d = getDemoHistory(node.deviceId, scenario, '30d');
@@ -295,47 +436,49 @@ export function getDemoHistory(
   const nodes = SCENARIO_DATA[scenario];
   const node = nodes.find((n) => n.deviceId === deviceId) ?? nodes[0];
   const totalHours = range === '24h' ? 24 : range === '7d' ? 24 * 7 : 24 * 30;
-  const count = range === '24h' ? 24 : range === '7d' ? 28 : 30;
+  const count = range === '24h' ? 25 : range === '7d' ? 29 : 31;
+  const stepHours = totalHours / (count - 1);
   const now = Date.now();
-  const baseDepth = node.waterTableDepth ?? 34;
+  const deret = buatDeretHarian(node, scenario);
+  const airSekarang = deret.air[0];
   const baseMoist = node.soilMoisture ?? 58;
   const baseTemp = node.soilTemperature ?? 28;
-  const seedOffset = deviceId.charCodeAt(deviceId.length - 1) || 1;
+  const broken = node.waterTableDepth === null;
+
+  // Muka air di antara dua hari dihubungkan garis lurus
+  const airPada = (jamLalu: number) => {
+    const h = Math.min(DEMO_HARI, jamLalu / 24);
+    const k = Math.floor(h);
+    const lanjut = deret.air[Math.min(k + 1, DEMO_HARI)];
+    return deret.air[k] + (lanjut - deret.air[k]) * (h - k);
+  };
+  // Hujan tiap hari jatuh dalam 6 jam (jam ke-6 sampai ke-12 sebelum akhir hari itu)
+  const hujanAntara = (jamLaluAkhir: number) => {
+    let mm = 0;
+    for (let h = 0; h <= DEMO_HARI; h++) {
+      if (!deret.hujan[h]) continue;
+      const a = Math.max(h * 24 + 6, jamLaluAkhir);
+      const b = Math.min(h * 24 + 12, jamLaluAkhir + stepHours);
+      if (b > a) mm += (deret.hujan[h] * (b - a)) / 6;
+    }
+    return mm;
+  };
 
   const points: HistoryPoint[] = [];
   for (let i = count - 1; i >= 0; i--) {
-    const frac = (count - 1 - i) / Math.max(count - 1, 1);
-    const ts = new Date(now - (i / Math.max(count - 1, 1)) * totalHours * 3600 * 1000);
-    const wave = Math.sin((frac * Math.PI * 3) + seedOffset);
-    const trend =
-      scenario === 'pengeringan'
-        ? (frac - 0.5) * (range === '30d' ? 26 : 16)
-        : scenario === 'pembasahan'
-          ? -(frac - 0.5) * (range === '30d' ? 18 : 10)
-          : wave * 2.5;
-
-    const brokenPoint = scenario === 'sensor_rusak' && i < 3;
-    const depthVal = brokenPoint
-      ? null
-      : Math.max(0, Math.round((baseDepth + trend + wave * 1.6) * 10) / 10);
+    const jamLalu = i * stepHours;
+    const ts = new Date(now - jamLalu * 3600 * 1000);
+    const air = airPada(jamLalu);
+    const riak = i === 0 ? 0 : Math.sin(jamLalu * 0.9 + (deviceId.charCodeAt(deviceId.length - 1) || 1));
+    const brokenPoint = broken && i < 3;
+    const depthVal = brokenPoint ? null : Math.round(air * 10) / 10;
     const moistVal = brokenPoint
       ? null
-      : Math.min(98, Math.max(18, Math.round((baseMoist - trend * 0.6 + wave * 2.2) * 10) / 10));
+      : Math.min(98, Math.max(18, Math.round((baseMoist - (air - airSekarang) * 0.6 + riak * 0.8) * 10) / 10));
     const tempVal =
-      scenario === 'sensor_rusak' && i % 5 === 0
+      broken && i > 0 && i % 5 === 0
         ? null
-        : Math.round((baseTemp + Math.sin(frac * Math.PI * 4) * 1.8) * 10) / 10;
-
-    const rainBase =
-      scenario === 'pembasahan'
-        ? 4.2 + Math.max(0, wave * 5.2)
-        : scenario === 'pengeringan'
-          ? i % 9 === 0
-            ? 0.4
-            : 0
-          : i % 4 === 0
-            ? 1.8 + Math.max(0, wave * 2.5)
-            : 0.2;
+        : Math.round((baseTemp + (i === 0 ? 0 : Math.sin(jamLalu * 0.26) * 0.9)) * 10) / 10;
 
     points.push({
       id: `sim-${deviceId}-${range}-${i}`,
@@ -347,7 +490,7 @@ export function getDemoHistory(
       soilMoistureAdc: simulateAdcFromIndex(moistVal),
       waterTableDepth: depthVal,
       soilTemperature: tempVal,
-      rainfall: brokenPoint ? null : Math.round(rainBase * 10) / 10,
+      rainfall: brokenPoint ? null : Math.round(hujanAntara(jamLalu) * 10) / 10,
       isSimulated: true,
     });
   }
@@ -474,6 +617,8 @@ export function getScenarioSummary(scenario: DemoScenario): string {
   switch (scenario) {
     case 'normal':
       return 'Muka air berada di atas garis acuan 40 cm (PP 57/2016) dengan kelembapan stabil.';
+    case 'awal_kemarau':
+      return 'Muka air masih dalam batas tetapi mulai surut. Titik yang paling dalam belum tentu yang paling dulu melewati batas.';
     case 'pengeringan':
       return 'Muka air turun melewati batas 40 cm, kelembapan relatif turun, dan curah hujan minim.';
     case 'pembasahan':

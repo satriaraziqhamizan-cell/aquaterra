@@ -1,3 +1,5 @@
+import { withBase } from './lib/basePath';
+import type { DataHarian, RingkasanHidrologi } from './lib/hidrologi';
 import type { WaterTableStatus } from './lib/waterStatus';
 
 export const APP_IDENTITY = {
@@ -5,8 +7,8 @@ export const APP_IDENTITY = {
   slogan: 'Pantau air, jaga gambut',
   subtitle: 'Pemantauan Hidrologi Gambut',
   location: 'Muaro Jambi, Jambi',
-  logoPath: '/assets/gambut-sentinel-logo.png',
-  faviconPath: '/favicon.png',
+  logoPath: withBase('/assets/gambut-sentinel-logo.png'),
+  faviconPath: withBase('/favicon.png'),
   stage: 'Perbaikan Tahap 1–3 & 5 — Siap Pakai',
 } as const;
 
@@ -24,12 +26,15 @@ export interface AuthUserProfile {
 
 export type DemoScenario =
   | 'normal'
+  | 'awal_kemarau'
   | 'pengeringan'
   | 'pembasahan'
   | 'sensor_rusak';
 
 export type AppSection =
   | 'ringkasan'
+  | 'sisa-hari'
+  | 'uji-sekat'
   | 'peta'
   | 'sensor'
   | 'dasar-perhitungan'
@@ -71,6 +76,13 @@ export interface DemoDeviceReading {
   simulated: boolean;
 }
 
+/** Perangkat beserta data harian dan hasil hitungan Ramal & Takar. */
+export interface HidrologiPerangkat {
+  device: DemoDeviceReading;
+  harian: DataHarian[];
+  hidrologi: RingkasanHidrologi;
+}
+
 export interface MoistureCalibrationItem {
   id: number;
   deviceId: string;
@@ -99,6 +111,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 export const SCENARIO_LABELS: Record<DemoScenario, string> = {
   normal: 'Normal',
+  awal_kemarau: 'Awal kemarau',
   pengeringan: 'Pengeringan',
   pembasahan: 'Pembasahan',
   sensor_rusak: 'Sensor rusak',

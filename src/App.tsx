@@ -3,6 +3,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { DemoRoleModal } from './components/DemoRoleModal';
 import { SplashScreen } from './components/SplashScreen';
 import { Toast } from './components/Toast';
+import { stripBase, withBase } from './lib/basePath';
 import { auth, authFetch, logOut } from './lib/firebase';
 import { DashboardShell } from './pages/DashboardShell';
 import { LandingPage } from './pages/LandingPage';
@@ -26,6 +27,8 @@ const DEMO_KEY = 'gs_demo_session';
 
 const VALID_SECTIONS: AppSection[] = [
   'ringkasan',
+  'sisa-hari',
+  'uji-sekat',
   'peta',
   'sensor',
   'dasar-perhitungan',
@@ -47,6 +50,7 @@ function readDemoSession(): DemoSession | null {
       parsed.active === true &&
       (parsed.role === 'admin' || parsed.role === 'petugas' || parsed.role === 'tamu') &&
       (parsed.scenario === 'normal' ||
+        parsed.scenario === 'awal_kemarau' ||
         parsed.scenario === 'pengeringan' ||
         parsed.scenario === 'pembasahan' ||
         parsed.scenario === 'sensor_rusak')
@@ -95,7 +99,7 @@ function markSplashSeen(): void {
 
 export default function App() {
   const [pathname, setPathname] = useState<string>(() =>
-    typeof window !== 'undefined' ? window.location.pathname : '/'
+    typeof window !== 'undefined' ? stripBase(window.location.pathname) : '/'
   );
   const [demoSession, setDemoSession] = useState<DemoSession | null>(() =>
     typeof window !== 'undefined' ? readDemoSession() : null
@@ -115,9 +119,9 @@ export default function App() {
 
   const navigate = useCallback((to: string, replace = false) => {
     if (replace) {
-      window.history.replaceState({}, '', to);
+      window.history.replaceState({}, '', withBase(to));
     } else {
-      window.history.pushState({}, '', to);
+      window.history.pushState({}, '', withBase(to));
     }
     setPathname(to);
     window.scrollTo({ top: 0 });
@@ -183,7 +187,7 @@ export default function App() {
   }, [syncServerProfile]);
 
   useEffect(() => {
-    const onPopState = () => setPathname(window.location.pathname);
+    const onPopState = () => setPathname(stripBase(window.location.pathname));
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
